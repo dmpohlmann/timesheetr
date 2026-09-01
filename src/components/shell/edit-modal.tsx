@@ -51,8 +51,8 @@ function blockRanges(blocks: Block[], dayStart: string, dayEnd: string): Range[]
   });
 }
 
-// Seed the editor from loaded data: existing segments if present, else a default
-// work day (08:00–17:00) with a lunch break sized from settings.
+// Seed the editor from loaded data: existing segments if present, else a
+// flex-neutral default day derived from settings.
 function seedBlocks(data: DayEditData): {
   dayStart: string;
   dayEnd: string;
@@ -68,14 +68,23 @@ function seedBlocks(data: DayEditData): {
       nextId: segs.length + 1,
     };
   }
-  const lunchEnd = minutesToTime(13 * 60 + data.defaultLunchMinutes);
+  // A fresh day seeds exactly standardDayMinutes of work, split either side of
+  // a settings-sized lunch anchored on the usual 13:00 break — so accepting the
+  // defaults is flex-neutral. (This used to hardcode 08:00–17:00, which banked
+  // +30m of flex on every defaulted day against a 7.5h standard.)
+  const std = data.standardDayMinutes;
+  const start = 8 * 60 + 30;
+  const morning = Math.min(Math.max(13 * 60 - start, 15), Math.max(std - 15, 15));
+  const lunchStart = start + morning;
+  const lunchEnd = lunchStart + data.defaultLunchMinutes;
+  const dayEnd = lunchEnd + (std - morning);
   return {
-    dayStart: "08:00",
-    dayEnd: "17:00",
+    dayStart: minutesToTime(start),
+    dayEnd: minutesToTime(dayEnd),
     blocks: [
-      { id: 1, type: "work", end: "13:00" },
-      { id: 2, type: "break", end: lunchEnd },
-      { id: 3, type: "work", end: "17:00" },
+      { id: 1, type: "work", end: minutesToTime(lunchStart) },
+      { id: 2, type: "break", end: minutesToTime(lunchEnd) },
+      { id: 3, type: "work", end: minutesToTime(dayEnd) },
     ],
     nextId: 4,
   };
